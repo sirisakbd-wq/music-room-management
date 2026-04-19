@@ -1,0 +1,110 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// --- ตารางเก็บข้อมูลค่าคงที่ของร้าน ---
+model ShopConfig {
+  id            Int      @id @default(1)
+  shopName      String   @default("Music Room Studio")
+  address       String?  @db.Text
+  phoneNumber   String?  @default("0650841409")
+  bankName      String?  @default("กรุงไทย")
+  accountNumber String?  @default("1456872540")
+  accountName   String?  @default("สมประสงค์ กรุงยา")
+  qrCodeImage   String?  // ✅ ฟิลด์สำหรับเก็บรูปภาพ QR Code
+  updatedAt     DateTime @updatedAt
+}
+
+// --- ตารางเจ้าของร้าน ---
+model Owner {
+  id       Int    @id @default(autoincrement())
+  Username String @unique
+  Password String
+  Name     String
+  Role     String @default("OWNER")
+}
+
+// --- ตารางสมาชิก ---
+model Member {
+  Member_ID    Int       @id @default(autoincrement())
+  Username     String    @unique
+  Password     String
+  Name         String
+  Phone        String
+  Email        String    @unique
+  // ❌ ตัด Total_Points ออกแล้ว
+  role         String    @default("CUSTOMER")
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt 
+  bookings     Booking[]
+}
+
+// --- ตารางพนักงาน ---
+model Staff {
+  id          Int      @id @default(autoincrement())
+  Staff_Code  String   @unique
+  Username    String   @unique
+  Password    String
+  Name        String
+  Phone       String
+  Role        String   @default("STAFF")
+  IsApproved  Boolean  @default(false)
+}
+
+// --- ตารางห้องซ้อม ---
+model Room {
+  Room_ID    Int       @id @default(autoincrement())
+  Room_Name  String
+  Room_Type  String
+  Room_Image String?
+  Price_Hour Float
+  Status     String    @default("Available")
+  bookings   Booking[]
+}
+
+// --- ตารางการจอง ---
+model Booking {
+  Booking_ID    Int           @id @default(autoincrement())
+  Member_ID     Int
+  Room_ID       Int
+  Booking_Date  DateTime      @default(now())
+  Start_Time    DateTime
+  End_Time      DateTime
+  Duration_Hour Int
+  Status        String        @default("Pending")
+  
+  // ✅ เพิ่ม createdAt สำหรับใช้ลบการจองอัตโนมัติใน 30 นาที
+  createdAt     DateTime      @default(now()) 
+  updatedAt     DateTime      @updatedAt
+
+  member        Member        @relation(fields: [Member_ID], references: [Member_ID])
+  room          Room          @relation(fields: [Room_ID], references: [Room_ID])
+  payment       Payment?
+  cancel        Cancellation?
+}
+
+// --- ตารางชำระเงิน ---
+model Payment {
+  Payment_ID    Int      @id @default(autoincrement())
+  Booking_ID    Int      @unique
+  Amount        Float
+  Payment_Image String?  // สำหรับเก็บรูปสลิป
+  Payment_Date  DateTime @default(now())
+  Status        String   @default("Pending")
+  booking       Booking  @relation(fields: [Booking_ID], references: [Booking_ID])
+}
+
+// --- ตารางการยกเลิก ---
+model Cancellation {
+  Cancel_ID     Int     @id @default(autoincrement())
+  Booking_ID    Int     @unique
+  Refund_Amount Float
+  Reason        String?
+  // ❌ ตัด Point_Earned ออกแล้ว
+  booking       Booking @relation(fields: [Booking_ID], references: [Booking_ID])
+}
